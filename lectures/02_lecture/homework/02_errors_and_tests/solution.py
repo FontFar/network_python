@@ -21,9 +21,12 @@
     Покрыть все эндпоинты.
 """
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+import asyncio
+import time
+from typing import Optional
 
 app = FastAPI()
 
@@ -33,11 +36,11 @@ COUNTER = 0
 
 
 class ItemCreate(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1, max_length=100)
 
 
 class ItemUpdate(BaseModel):
-    name: str = ""
+    name: str = Field(..., min_length=1, max_length=100)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -52,43 +55,65 @@ def list_items():
 
 @app.get("/items/{item_id}")
 def get_item(item_id: int):
-    # TODO:
-    raise NotImplementedError
+    if item_id not in ITEMS:
+        raise HTTPException(status_code=404, detail=f"Item with id {item_id} not found")
+    return ITEMS[item_id]
 
 
 @app.post("/items", status_code=201)
 def create_item(item: ItemCreate):
-    # TODO:
-    raise NotImplementedError
+    global NEXT_ID
+    
+    new_item = {
+        "id": NEXT_ID,
+        "name": item.name
+    }
+    ITEMS[NEXT_ID] = new_item
+    NEXT_ID += 1
+    return new_item
 
 
 @app.get("/items/{item_id}/counter")
 def get_counter(item_id: int):
-    # TODO:
-    global COUNTER
-    COUNTER += 1
-    return {"counter": COUNTER}
+    if item_id not in ITEMS:
+        raise HTTPException(status_code=404, detail=f"Item with id {item_id} not found")
+    
+    if "counter" not in ITEMS[item_id]:
+        ITEMS[item_id]["counter"] = 0
+    
+    ITEMS[item_id]["counter"] += 1
+    return {"counter": ITEMS[item_id]["counter"]}
 
 
 @app.put("/items/{item_id}")
 def update_item(item_id: int, update: ItemUpdate):
-    # TODO:
-    raise NotImplementedError
+    if item_id not in ITEMS:
+        raise HTTPException(status_code=404, detail=f"Item with id {item_id} not found")
+    
+    ITEMS[item_id]["name"] = update.name
+    return ITEMS[item_id]
 
 
-@app.delete("/items/{item_id}")
+@app.delete("/items/{item_id}", status_code=204)
 def delete_item(item_id: int):
-    # TODO:
-    raise NotImplementedError
+    if item_id not in ITEMS:
+        raise HTTPException(status_code=404, detail=f"Item with id {item_id} not found")
+    
+    del ITEMS[item_id]
+    return None
 
 
 @app.get("/divide")
 def divide(a: int, b: int):
-    # TODO:
-    raise NotImplementedError
+    if b == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Division by zero is not allowed"
+        )
+    return {"result": a / b}
 
 
 @app.get("/slow-sync")
 async def slow_sync():
-    # TODO:
-    raise NotImplementedError
+    await asyncio.sleep(0.5)
+    return {"status": "done"}

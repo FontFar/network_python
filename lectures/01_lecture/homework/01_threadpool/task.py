@@ -16,6 +16,8 @@
 """
 
 from typing import Callable
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
 # ═══════════════════════════════════════════════════════════
@@ -61,13 +63,41 @@ def fetch_all(urls: list[str], max_workers: int = 4) -> list[str]:
         >>> fetch_all(["a", "b", "c"], max_workers=2)
         ['data:a', 'data:b', 'data:c']
     """
-    # TODO: реализуйте
-    raise NotImplementedError
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_url = {executor.submit(fetch_one, url): url for url in urls}
+        
+        
+        results = [None] * len(urls)
+        
+        
+        for future in as_completed(future_to_url):
+            url = future_to_url[future]
+            
+            idx = urls.index(url)
+            
+            results[idx] = future.result()
+        
+        return results
+    
 
 
 # ═══════════════════════════════════════════════════════════
 # ЗАДАНИЕ 1.2 — Обработка ошибок
 # ═══════════════════════════════════════════════════════════
+
+
+
+def fetch_one_safe(url: str) -> str:
+    """Обертка над fetch_one с обработкой ошибок.
+    
+    Если в URL есть "bad" — имитируем ошибку соединения.
+    """
+    if "bad" in url:
+        raise ConnectionError(f"Failed to connect to {url}")
+    
+    
+    time.sleep(0.05)
+    return f"data:{url}"
 
 
 def fetch_all_with_errors(urls: list[str], max_workers: int = 4) -> list[str | None]:
@@ -85,14 +115,26 @@ def fetch_all_with_errors(urls: list[str], max_workers: int = 4) -> list[str | N
         - Для "bad" URL вернуть None
         - Для остальных — результат fetch_one()
     """
-    # TODO: реализуйте
-    raise NotImplementedError
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_url = {executor.submit(fetch_one_safe, url): url for url in urls}
+        results = [None] * len(urls)
+        
+        for future in as_completed(future_to_url):
+            url = future_to_url[future]
+            idx = urls.index(url)
+            try:
+                results[idx] = future.result()
+            except Exception as e:
+                print(f"Error fetching {url}: {e}")
+                results[idx] = None
+        
+        return results
+    
 
 
 # ═══════════════════════════════════════════════════════════
 # ЗАДАНИЕ 1.3 — Прогресс-бар (повышенная сложность)
 # ═══════════════════════════════════════════════════════════
-
 
 def fetch_all_with_progress(
     urls: list[str],
@@ -123,5 +165,31 @@ def fetch_all_with_progress(
         )
         # completed[-1] == 3
     """
-    # TODO: реализуйте
+    if progress_callback is None:
+        
+        def progress_callback(done: int, total: int) -> None:
+            pass
+    
+    total = len(urls)
+    results = []
+    
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        
+        future_to_url = {executor.submit(fetch_one, url): url for url in urls}
+        
+        completed = 0
+        for future in as_completed(future_to_url):
+            url = future_to_url[future]
+            try:
+                result = future.result()
+                results.append(result)
+            except Exception as e:
+                
+                results.append(f"Error: {e}")
+            
+            completed += 1
+            
+            progress_callback(completed, total)
+    
+    return results
     raise NotImplementedError

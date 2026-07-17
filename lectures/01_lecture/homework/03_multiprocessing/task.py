@@ -13,11 +13,19 @@ multiprocessing.Pool.
    lectures/01_lecture/examples/03_multiprocessing/02_cpu_bound.py
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import Pool
+import time
+
+
+from computations import heavy_compute, is_prime
+
+
 
 # ═══════════════════════════════════════════════════════════
 # ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ — не меняйте их
 # ═══════════════════════════════════════════════════════════
-
+'''
 
 def is_prime(n: int) -> bool:
     """Проверка числа на простоту (CPU-bound)."""
@@ -43,19 +51,16 @@ def heavy_compute(x: int) -> int:
             total += n
     return total
 
-
+'''
 # ═══════════════════════════════════════════════════════════
 # ЗАДАНИЕ 3.1 — Пул процессов
 # ═══════════════════════════════════════════════════════════
 
 
-def compute_sequential(numbers: list[int]) -> list[int]:
-    """Вычислить heavy_compute для каждого числа ПОСЛЕДОВАТЕЛЬНО.
 
-    Просто для сравнения с параллельной версией.
-    """
-    # TODO: реализуйте
-    raise NotImplementedError
+def compute_sequential(numbers: list[int]) -> list[int]:
+    """Вычислить heavy_compute для каждого числа ПОСЛЕДОВАТЕЛЬНО."""
+    return [heavy_compute(n) for n in numbers]
 
 
 def compute_parallel_pool(numbers: list[int], processes: int = 4) -> list[int]:
@@ -65,9 +70,8 @@ def compute_parallel_pool(numbers: list[int], processes: int = 4) -> list[int]:
         - Использовать Pool(processes) как context manager
         - Результаты в порядке numbers
     """
-    # TODO: реализуйте
-    raise NotImplementedError
-
+    with Pool(processes=processes) as pool:
+        return pool.map(heavy_compute, numbers)
 
 # ═══════════════════════════════════════════════════════════
 # ЗАДАНИЕ 3.2 — ThreadPool vs Pool (сравнение)
@@ -75,9 +79,6 @@ def compute_parallel_pool(numbers: list[int], processes: int = 4) -> list[int]:
 
 
 def compute_with_threads(numbers: list[int], workers: int = 4) -> list[int]:
-    """Вычислить heavy_compute через ThreadPoolExecutor.
-
-    Должно работать МЕДЛЕННЕЕ, чем Pool, из-за GIL.
-    """
-    # TODO: реализуйте
-    raise NotImplementedError
+    """Вычислить heavy_compute через ThreadPoolExecutor."""
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        return list(executor.map(heavy_compute, numbers))
